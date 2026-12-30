@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Decide Yes or No</string>
+    <string name="title_activity_main">Decide Yes or No</string>
+    <string name="package_name">com.decideyesorno.app</string>
+    <string name="custom_url_scheme">com.decideyesorno.app</string>
+</resources>
