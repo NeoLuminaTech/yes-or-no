@@ -195,8 +195,78 @@
           <p id="historyEmpty" class="history-empty">No decisions made yet.</p>
           <ul id="historyList" class="history-list"></ul>
         </section>
+
+        <!-- Legal & Consent -->
+        <section class="settings-group" aria-label="Legal and terms">
+          <h3 class="group-title">Legal</h3>
+
+          <div class="legal-links">
+            <a
+              href="https://nltsravi.github.io/yes-or-no/terms-and-conditions.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="legal-link-row"
+              id="settingsTermsLink"
+            >
+              <span>Terms and Conditions</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+
+            <a
+              href="https://nltsravi.github.io/yes-or-no/privacy-policy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="legal-link-row"
+              id="settingsPrivacyLink"
+            >
+              <span>Privacy Policy</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+
+          <p id="legalAcceptedInfo" class="legal-accepted-info hidden"></p>
+        </section>
       </div>
     </div>
+  </div>
+
+  <!-- First-Launch Nickname & Legal Consent Onboarding -->
+  <div id="onboardingModal" class="onboarding-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+    <form id="onboardingForm" class="onboarding-card" novalidate>
+      <div class="onboarding-brand">
+        <img src="/icon-192.png" alt="" class="onboarding-icon" width="56" height="56">
+        <h2 id="onboardingTitle" class="onboarding-title">Decide Yes or No</h2>
+        <p class="onboarding-subtitle">Enter your nickname to get started</p>
+      </div>
+
+      <div class="onboarding-field">
+        <label for="nicknameInput" class="onboarding-label">Nickname</label>
+        <input
+          type="text"
+          id="nicknameInput"
+          class="onboarding-input"
+          placeholder="e.g., Aarav"
+          maxlength="32"
+          autocomplete="nickname"
+          autocapitalize="words"
+          spellcheck="false"
+          required
+        >
+        <p id="nicknameHint" class="onboarding-hint">At least 3 letters, no numbers</p>
+        <p id="nicknameError" class="onboarding-error hidden" role="alert"></p>
+      </div>
+
+      <p class="onboarding-consent">
+        By clicking Next, you are accepting our
+        <a href="https://nltsravi.github.io/yes-or-no/terms-and-conditions.html" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>
+        and
+        <a href="https://nltsravi.github.io/yes-or-no/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+      </p>
+
+      <button type="submit" id="onboardingNextBtn" class="btn-decide onboarding-next-btn" disabled>
+        Next
+      </button>
+    </form>
   </div>
 
   <!-- Toast Notification -->

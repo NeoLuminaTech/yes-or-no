@@ -13,7 +13,9 @@ const STORAGE_KEYS = {
   PRIMARY_LANG: 'decideYesOrNo.primaryLanguage',
   ANIMATION_MODE: 'decideYesOrNo.animationMode',
   THEME: 'decideYesOrNo.theme',
-  SOUND: 'decideYesOrNo.sound'
+  SOUND: 'decideYesOrNo.sound',
+  NICKNAME: 'decideYesOrNo.nickname',
+  LEGAL_ACCEPTED_AT: 'decideYesOrNo.legalAcceptedAt'
 };
 
 const LANG_BY_ID = new Map(LANGUAGES.map((lang) => [lang.id, lang]));
@@ -26,6 +28,8 @@ const state = {
   primaryLangId: DEFAULT_LANG_ID,
   activeLangId: DEFAULT_LANG_ID,
   animationMode: DEFAULT_ANIM_MODE,
+  nickname: '',
+  legalAcceptedAt: '',
   lastDecision: null, // null | 'yes' | 'no'
   lastQuestion: '',
   isDeciding: false,
@@ -71,6 +75,15 @@ const el = {
   historyEmpty: document.getElementById('historyEmpty'),
   historyList: document.getElementById('historyList'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+
+  legalAcceptedInfo: document.getElementById('legalAcceptedInfo'),
+
+  onboardingModal: document.getElementById('onboardingModal'),
+  onboardingForm: document.getElementById('onboardingForm'),
+  nicknameInput: document.getElementById('nicknameInput'),
+  nicknameHint: document.getElementById('nicknameHint'),
+  nicknameError: document.getElementById('nicknameError'),
+  onboardingNextBtn: document.getElementById('onboardingNextBtn'),
 
   toast: document.getElementById('toast')
 };
@@ -379,12 +392,105 @@ async function setPrimaryLanguage(langId) {
   showToast(`★ ${label} set as your primary language`);
 }
 
+function validateNickname(raw) {
+  const value = (raw || '').trim();
+  if (!value) {
+    return { valid: false, value: '', message: '' };
+  }
+  if (/\p{N}/u.test(value)) {
+    return { valid: false, value, message: 'Numbers are not allowed in your nickname.' };
+  }
+  if (!/^[\p{L}\s]+$/u.test(value)) {
+    return { valid: false, value, message: 'Please use letters only (no numbers or symbols).' };
+  }
+  const letterCount = (value.match(/\p{L}/gu) || []).length;
+  if (letterCount < 3) {
+    return { valid: false, value, message: 'Nickname must contain at least 3 letters.' };
+  }
+  return { valid: true, value, message: '' };
+}
+
+function formatAcceptedDateTime(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  try {
+    return date.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch (_) {
+    return date.toLocaleString();
+  }
+}
+
+function renderLegalAcceptedInfo() {
+  if (!state.legalAcceptedAt) {
+    el.legalAcceptedInfo.classList.add('hidden');
+    el.legalAcceptedInfo.textContent = '';
+    return;
+  }
+  const formatted = formatAcceptedDateTime(state.legalAcceptedAt);
+  el.legalAcceptedInfo.textContent = state.nickname
+    ? `Accepted by ${state.nickname} on ${formatted}`
+    : `Accepted on ${formatted}`;
+  el.legalAcceptedInfo.classList.remove('hidden');
+}
+
+function updateOnboardingValidation(showEmptyError = false) {
+  const result = validateNickname(el.nicknameInput.value);
+  const msg = !result.value && showEmptyError ? 'Please enter a nickname (at least 3 letters).' : result.message;
+
+  el.onboardingNextBtn.disabled = !result.valid;
+  el.nicknameInput.classList.toggle('is-invalid', Boolean(msg));
+  el.nicknameError.textContent = msg;
+  el.nicknameError.classList.toggle('hidden', !msg);
+  el.nicknameHint.classList.toggle('hidden', Boolean(msg));
+  return result;
+}
+
+function showOnboarding() {
+  el.onboardingModal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  el.nicknameInput.value = '';
+  updateOnboardingValidation(false);
+  setTimeout(() => el.nicknameInput.focus(), 60);
+}
+
+async function handleOnboardingSubmit(e) {
+  e.preventDefault();
+  const result = updateOnboardingValidation(true);
+  if (!result.valid) {
+    el.nicknameInput.focus();
+    return;
+  }
+
+  const acceptedAt = new Date().toISOString();
+  state.nickname = result.value;
+  state.legalAcceptedAt = acceptedAt;
+
+  await Promise.all([
+    setStoredValue(STORAGE_KEYS.NICKNAME, state.nickname),
+    setStoredValue(STORAGE_KEYS.LEGAL_ACCEPTED_AT, state.legalAcceptedAt)
+  ]);
+
+  hapticSelection();
+  el.onboardingModal.classList.add('hidden');
+  document.body.style.overflow = '';
+  renderLegalAcceptedInfo();
+  showToast(`Welcome, ${state.nickname}!`);
+}
+
 function openSettings() {
   el.settingsModal.classList.remove('hidden');
   el.langSearchInput.value = '';
   renderAnimationGrid();
   renderLangGrid('');
   renderHistory();
+  renderLegalAcceptedInfo();
   document.body.style.overflow = 'hidden';
 }
 
@@ -551,7 +657,16 @@ function bindEvents() {
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
+  el.nicknameInput.addEventListener('input', () => {
+    updateOnboardingValidation(false);
+  });
+
+  el.onboardingForm.addEventListener('submit', handleOnboardingSubmit);
+
   document.addEventListener('keydown', (e) => {
+    const onboardingOpen = !el.onboardingModal.classList.contains('hidden');
+    if (onboardingOpen) return;
+
     const settingsOpen = !el.settingsModal.classList.contains('hidden');
     if (e.key === 'Escape' && settingsOpen) {
       e.preventDefault();
@@ -576,12 +691,15 @@ function bindEvents() {
 }
 
 async function init() {
-  const [savedPrimary, savedAnim, savedTheme, savedSound] = await Promise.all([
-    getStoredValue(STORAGE_KEYS.PRIMARY_LANG),
-    getStoredValue(STORAGE_KEYS.ANIMATION_MODE),
-    getStoredValue(STORAGE_KEYS.THEME),
-    getStoredValue(STORAGE_KEYS.SOUND)
-  ]);
+  const [savedPrimary, savedAnim, savedTheme, savedSound, savedNickname, savedLegalAcceptedAt] =
+    await Promise.all([
+      getStoredValue(STORAGE_KEYS.PRIMARY_LANG),
+      getStoredValue(STORAGE_KEYS.ANIMATION_MODE),
+      getStoredValue(STORAGE_KEYS.THEME),
+      getStoredValue(STORAGE_KEYS.SOUND),
+      getStoredValue(STORAGE_KEYS.NICKNAME),
+      getStoredValue(STORAGE_KEYS.LEGAL_ACCEPTED_AT)
+    ]);
 
   if (savedPrimary && LANG_BY_ID.has(savedPrimary)) {
     state.primaryLangId = savedPrimary;
@@ -597,6 +715,13 @@ async function init() {
   }
   soundEngine.setEnabled(state.soundEnabled);
 
+  if (savedNickname) {
+    state.nickname = savedNickname;
+  }
+  if (savedLegalAcceptedAt) {
+    state.legalAcceptedAt = savedLegalAcceptedAt;
+  }
+
   let initialTheme = 'light';
   if (savedTheme === 'dark' || savedTheme === 'light') {
     initialTheme = savedTheme;
@@ -611,7 +736,13 @@ async function init() {
   renderAnimationGrid();
   renderLanguageUI();
   renderHistory();
+  renderLegalAcceptedInfo();
   bindEvents();
+
+  if (!state.nickname || !state.legalAcceptedAt) {
+    showOnboarding();
+  }
+
   await hideSplashScreen();
 }
 
